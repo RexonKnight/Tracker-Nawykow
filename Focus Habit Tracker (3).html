@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Focus Habit Tracker – Śledzenie Nawyków</title>
+
+  <!-- Konfiguracja PWA dla Android Chrome i Apple iOS -->
+  <meta name="theme-color" content="#2b3a42" />
+  <meta name="application-name" content="Focus Tracker" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Focus Tracker" />
+  <link id="dynamicManifestLink" rel="manifest" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            sage: {
+              50: '#f3f7f4',
+              100: '#e2ece4',
+              200: '#c6dacb',
+              300: '#9ec0a8',
+              400: '#72a080',
+              500: '#518362',
+              600: '#3d684c',
+              700: '#32533e',
+              800: '#294333',
+              900: '#22372b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Płynne paski przewijania dla dużej tabeli 31 dni */
+    .custom-scrollbar::-webkit-scrollbar {
+      height: 10px;
+      width: 10px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: rgba(148, 163, 184, 0.12);
+      border-radius: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.4);
+      border-radius: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.65);
+    }
+
+    /* Animacja kliknięcia kafelka nawyku */
+    @keyframes popCheck {
+      0% { transform: scale(0.82); }
+      60% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+    .animate-pop {
+      animation: popCheck 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Cień dla lewej przypiętej kolumny podczas przewijania w poziomie */
+    .sticky-left-shadow {
+      box-shadow: 4px 0 10px -4px rgba(15, 23, 42, 0.12);
+    }
+    .dark .sticky-left-shadow {
+      box-shadow: 4px 0 12px -4px rgba(0, 0, 0, 0.45);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 selection:bg-sage-500 selection:text-white">
+
+  <!-- Główny kontener aplikacji -->
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Pasek górny (Header) -->
+    <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+        <!-- Logo i tytuł -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-slate-900 dark:bg-sage-500 text-white flex items-center justify-center font-extrabold text-xl shadow-sm">
+            F.
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                Focus Habit Tracker
+              </h1>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-sage-100 text-sage-800 dark:bg-sage-900/60 dark:text-sage-300">
+                PRO
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Małe kroki każdego dnia zamieniają się w wielkie zmiany
+            </p>
+          </div>
+        </div>
+
+        <!-- Kontrolki okresu i narzędzia -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <!-- Przycisk instalacji PWA (widoczny gdy przeglądarka obsługuje instalację lub podpowiedź) -->
+          <button id="installPwaBtn" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#2b3a42] hover:bg-slate-800 dark:bg-sage-600 dark:hover:bg-sage-500 text-white shadow-xs transition cursor-pointer"
+            title="Dodaj aplikację na ekran główny telefonu">
+            <svg class="w-4 h-4 text-emerald-300 dark:text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            <span>Zainstaluj aplikację</span>
+          </button>
+
+          <!-- Wybór miesiąca i roku -->
+          <div class="flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl p-1 border border-slate-200/80 dark:border-slate-700">
+            <select id="monthSelect" aria-label="Wybierz miesiąc"
+              class="bg-transparent text-xs sm:text-sm font-semibold px-2.5 py-1.5 rounded-lg focus:outline-none cursor-pointer text-slate-800 dark:text-slate-100">
+              <option value="0">Styczeń</option>
+              <option value="1">Luty</option>
+              <option value="2">Marzec</option>
+              <option value="3">Kwiecień</option>
+              <option value="4">Maj</option>
+              <option value="5">Czerwiec</option>
+              <option value="6">Lipiec</option>
+              <option value="7">Sierpień</option>
+              <option value="8">Wrzesień</option>
+              <option value="9">Październik</option>
+              <option value="10">Listopad</option>
+              <option value="11" selected>Grudzień</option>
+            </select>
+            <select id="yearSelect" aria-label="Wybierz rok"
+              class="bg-transparent text-xs sm:text-sm font-semibold px-2 py-1.5 rounded-lg focus:outline-none cursor-pointer text-slate-800 dark:text-slate-100 border-l border-slate-200 dark:border-slate-700">
+              <option value="2025">2025</option>
+              <option value="2026" selected>2026</option>
+              <option value="2027">2027</option>
+            </select>
+          </div>
+
+          <!-- Eksport CSV -->
+          <button id="exportCsvBtn" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-xs transition cursor-pointer"
+            title="Pobierz arkusz jako plik CSV (Excel / Google Sheets)">
+            <svg class="w-4 h-4 text-sage-600 dark:text-sage-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Eksport CSV</span>
+          </button>
+
+          <!-- Kopia zapasowa JSON (1-klik) -->
+          <button id="exportJsonBtn" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-xs transition cursor-pointer"
+            title="Pobierz pełną kopię zapasową wszystkich miesięcy w pliku JSON">
+            <svg class="w-4 h-4 text-sky-600 dark:text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+            </svg>
+            <span>Kopia JSON</span>
+          </button>
+
+          <!-- Przywracanie z pliku JSON -->
+          <button id="importJsonBtn" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-xs transition cursor-pointer"
+            title="Wczytaj kopię zapasową z pliku JSON">
+            <svg class="w-4 h-4 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>Przywróć JSON</span>
+          </button>
+          <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+
+          <!-- Reset miesiąca -->
+          <button id="resetMonthBtn" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60 transition cursor-pointer"
+            title="Wyczyść zaznaczenia dla wybranego miesiąca">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span class="hidden sm:inline">Resetuj miesiąc</span>
+          </button>
+
+          <!-- Przełącznik trybu jasnego / ciemnego -->
+          <button id="themeToggleBtn" type="button" aria-label="Przełącz motyw"
+            class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+            <!-- Ikona słońca (widoczna w dark mode) -->
+            <svg id="sunIcon" class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <!-- Ikona księżyca (widoczna w light mode) -->
+            <svg id="moonIcon" class="w-5 h-5 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Główna przestrzeń robocza -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+      <!-- Karty KPI (4 metryki) -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <!-- KPI 1: Średni progres miesięczny -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Średni progres miesięczny
+            </p>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span id="kpiAvgProgress" class="text-3xl font-extrabold text-slate-900 dark:text-white">0%</span>
+              <span id="kpiActiveDaysHint" class="text-xs font-medium text-sage-600 dark:text-sage-400">z 31 dni</span>
+            </div>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-sage-100 dark:bg-sage-900/50 text-sage-700 dark:text-sage-300 flex items-center justify-center">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- KPI 2: Łącznie wykonanych nawyków -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Łącznie wykonanych nawyków
+            </p>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span id="kpiTotalCompleted" class="text-3xl font-extrabold text-slate-900 dark:text-white">0</span>
+              <span id="kpiTotalPossible" class="text-xs font-medium text-slate-500 dark:text-slate-400">/ 310</span>
+            </div>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- KPI 3: Najlepsza seria -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Najlepsza seria (Max Streak)
+            </p>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span id="kpiBestStreak" class="text-3xl font-extrabold text-slate-900 dark:text-white">0 dni</span>
+              <span id="kpiBestHabitName" class="text-xs font-medium text-amber-600 dark:text-amber-400 truncate max-w-[140px]">—</span>
+            </div>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-300 flex items-center justify-center">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- KPI 4: Dzisiejszy wynik -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Dzisiejszy wynik (<span id="kpiTodayLabel">Dzień 13</span>)
+            </p>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span id="kpiTodayScore" class="text-3xl font-extrabold text-slate-900 dark:text-white">0%</span>
+              <span id="kpiTodayFraction" class="text-xs font-medium text-slate-500 dark:text-slate-400">(0/10)</span>
+            </div>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 flex items-center justify-center">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sekcja głównej tabeli nawyków (Matrix 1-31) -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+        <!-- Pasek narzędzi nad tabelą -->
+        <div class="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <span>Matryca Nawyków</span>
+              <span id="currentMonthBadge" class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                Grudzień 2026
+              </span>
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Kliknij kratkę dnia, aby odhaczyć nawyk. Kliknij nazwę nawyku, aby ją edytować.
+            </p>
+          </div>
+
+          <!-- Formularz dodawania nowego nawyku -->
+          <form id="addHabitForm" class="flex items-center gap-2 w-full sm:w-auto">
+            <input id="newHabitInput" type="text" maxlength="45" placeholder="Nowy nawyk (np. Medytacja 10 min)..."
+              class="flex-1 sm:w-64 px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sage-500 transition" />
+            <button type="submit"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-800 dark:bg-sage-600 dark:hover:bg-sage-500 text-white shadow-xs transition cursor-pointer shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>Dodaj</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Kontener tabeli z poziomym przewijaniem -->
+        <div class="overflow-x-auto custom-scrollbar relative">
+          <table class="w-full border-collapse text-left select-none">
+            <thead>
+              <tr id="tableHeaderRow" class="bg-slate-100/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 text-xs font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
+                <!-- Generowane dynamicznie przez JS -->
+              </tr>
+            </thead>
+            <tbody id="habitTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+              <!-- Wiersze nawyków generowane dynamicznie przez JS -->
+            </tbody>
+            <tfoot id="habitTableFooter" class="border-t-2 border-slate-300 dark:border-slate-700 font-semibold text-xs">
+              <!-- Wiersze podsumowania (Progres, Zrobione, Nie zrobione) generowane przez JS -->
+            </tfoot>
+          </table>
+        </div>
+      </section>
+
+      <!-- Sekcja wykresu dziennego progresu -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">
+              Wykres dziennego progresu (%)
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Wizualizacja konsekwencji w poszczególnych dniach miesiąca (aktualizowana na żywo)
+            </p>
+          </div>
+          <div class="flex items-center gap-4 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-sage-500 inline-block"></span>
+              Progres dzienny (%)
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-0.5 bg-amber-400 inline-block"></span>
+              Cel 80%
+            </span>
+          </div>
+        </div>
+
+        <!-- Responsywny kontener na wykres SVG -->
+        <div id="chartContainer" class="w-full h-56 sm:h-64 relative">
+          <svg id="progressChart" class="w-full h-full overflow-visible"></svg>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Niestandardowy Modal potwierdzenia (zamiast alert/confirm) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <div>
+          <h3 id="modalTitle" class="text-base font-bold text-slate-900 dark:text-white">Potwierdź akcję</h3>
+          <p id="modalMessage" class="text-sm text-slate-600 dark:text-slate-300 mt-1">
+            Czy na pewno chcesz wykonać tę operację?
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="modalCancelBtn" type="button"
+          class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer">
+          Anuluj
+        </button>
+        <button id="modalConfirmBtn" type="button"
+          class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white transition cursor-pointer">
+          Potwierdź
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Powiadomienie Toast -->
+  <div id="toastNotification" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 dark:bg-slate-800 text-white px-4 py-3 rounded-xl shadow-lg border border-slate-700/80 flex items-center gap-2.5 text-sm font-medium">
+      <span class="w-2 h-2 rounded-full bg-sage-400"></span>
+      <span id="toastText">Zapisano zmiany</span>
+    </div>
+  </div>
+
+  <!-- Modal instrukcji instalacji na ekranie głównym (fallback dla iOS / przeglądarek bez promptu) -->
+  <div id="installHelpModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-[#2b3a42] text-white flex items-center justify-center font-extrabold text-lg shrink-0 shadow-xs">
+          F.
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">Dodaj Focus Tracker na ekran główny</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Uruchamiaj tracker na pełnym ekranie jak natywną aplikację (również offline).
+          </p>
+        </div>
+      </div>
+
+      <div class="space-y-3 text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-4 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
+        <div>
+          <p class="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider mb-1">Android (Chrome)</p>
+          <p class="text-xs leading-relaxed">
+            Stuknij ikonę <strong>⋮</strong> w prawym górnym rogu przeglądarki, a następnie wybierz <strong>„Dodaj do ekranu głównego”</strong> lub <strong>„Zainstaluj aplikację”</strong>.
+          </p>
+        </div>
+        <div class="border-t border-slate-200 dark:border-slate-700 pt-2.5">
+          <p class="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider mb-1">iPhone / iPad (Safari)</p>
+          <p class="text-xs leading-relaxed">
+            Stuknij przycisk <strong>Udostępnij</strong> (kwadrat ze strzałką w górę) na dolnym pasku i wybierz <strong>„Do ekranu początkowego”</strong>.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end pt-1">
+        <button id="closeInstallHelpBtn" type="button"
+          class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#2b3a42] hover:bg-slate-800 dark:bg-sage-600 dark:hover:bg-sage-500 text-white transition cursor-pointer">
+          Rozumiem
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * PWA SETUP: Generowanie ikon PNG na <canvas>, wstrzyknięcie manifestu,
+     * rejestracja Service Workera offline oraz obsługa instalacji na ekranie głównym.
+     */
+    (function initPwaSupport() {
+      let deferredInstallPrompt = null;
+
+      /**
+       * Eksport kopii zapasowej JSON (wszystkie miesiące, nawyki i ustawienia)
+       */
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const backupPayload = {
+          app: 'Focus Habit Tracker',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          theme: localStorage.getItem(THEME_KEY) || 'system',
+          data: state
+        };
+        const jsonBlob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+        const filename = `focus-tracker-backup-${todayStr}.json`;
+        triggerDownload(jsonBlob, filename);
+        showToast('Pobrano kopię zapasową JSON');
+      });
+
+      /**
+       * Przywracanie pełnej kopii zapasowej z pliku JSON
+       */
+      const importJsonBtn = document.getElementById('importJsonBtn');
+      const importJsonInput = document.getElementById('importJsonInput');
+
+      importJsonBtn.addEventListener('click', () => {
+        importJsonInput.value = '';
+        importJsonInput.click();
+      });
+
+      importJsonInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const parsed = JSON.parse(event.target.result);
+            const restoredState = parsed && parsed.data ? parsed.data : parsed;
+
+            if (!restoredState || !Array.isArray(restoredState.habits)) {
+              showToast('Nieprawidłowy format pliku kopii JSON');
+              return;
+            }
+
+            state = {
+              year: typeof restoredState.year === 'number' ? restoredState.year : state.year,
+              month: typeof restoredState.month === 'number' ? restoredState.month : state.month,
+              habits: restoredState.habits,
+              records: restoredState.records && typeof restoredState.records === 'object' ? restoredState.records : {}
+            };
+
+            if (parsed.theme === 'dark' || parsed.theme === 'light') {
+              localStorage.setItem(THEME_KEY, parsed.theme);
+              document.documentElement.classList.toggle('dark', parsed.theme === 'dark');
+            }
+
+            saveState();
+            renderAll();
+            showToast('Przywrócono dane z kopii zapasowej');
+          } catch (err) {
+            console.error('Błąd odczytu pliku JSON:', err);
+            showToast('Błąd odczytu pliku JSON');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      /**
+       * Obsługa modala potwierdzenia
+       */
+      function openConfirmModal(title, message, onConfirm) {
+        modalTitle.textContent = title;
+        modalMessage.textContent = message;
+        pendingModalAction = onConfirm;
+        confirmModal.classList.remove('hidden');
+        confirmModal.classList.add('flex');
+      }
+
+      function closeConfirmModal() {
+        confirmModal.classList.add('hidden');
+        confirmModal.classList.remove('flex');
+        pendingModalAction = null;
+      }
+
+      modalCancelBtn.addEventListener('click', closeConfirmModal);
+      modalConfirmBtn.addEventListener('click', () => {
+        if (typeof pendingModalAction === 'function') {
+          pendingModalAction();
+        }
+        closeConfirmModal();
+      });
+      confirmModal.addEventListener('click', (e) => {
+        if (e.target === confirmModal) closeConfirmModal();
+      });
+
+      /**
+       * Powiadomienie Toast
+       */
+      function showToast(message) {
+        toastText.textContent = message;
+        toastNotification.classList.remove('translate-y-20', 'opacity-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastNotification.classList.add('translate-y-20', 'opacity-0');
+        }, 2400);
+      }
+
+      /**
+       * Zabezpieczenie przed XSS w nazwach nawyków
+       */
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      // Przerysowanie wykresu przy zmianie rozmiaru okna
+      window.addEventListener('resize', () => {
+        renderChart();
+      });
+
+      // Start aplikacji
+      initTheme();
+      loadState();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
